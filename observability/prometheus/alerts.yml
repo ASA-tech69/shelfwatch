@@ -1,0 +1,9 @@
+groups:
+  - name: shelfwatch
+    rules:
+      - alert: HighErrorRate
+        expr: sum(rate(shelf_requests_total{status=~"5.."}[1m])) / sum(rate(shelf_requests_total[1m])) > 0.05
+        for: 30s
+      - alert: ApiDown
+        expr: up{job="shelfwatch"} == 0
+        for: 30s

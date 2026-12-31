@@ -1,0 +1,36 @@
+name: shelfwatch
+services:
+  api:
+    build: .
+    ports: ["3000:3000"]
+    environment:
+      STUDENT_NAME: ${STUDENT_NAME:-Abdulkarim Alsadek}
+      STUDENT_ID: ${STUDENT_ID:-20232022005}
+      LOG_FILE: /logs/app.log
+    volumes: ["logs:/logs"]
+  prometheus:
+    image: prom/prometheus:v3.8.0
+    ports: ["9090:9090"]
+    volumes: ["./observability/prometheus:/etc/prometheus:ro"]
+  loki:
+    image: grafana/loki:3.6.0
+    command: -config.file=/etc/loki/config.yml
+    volumes: ["./observability/loki/config.yml:/etc/loki/config.yml:ro"]
+  alloy:
+    image: grafana/alloy:v1.12.0
+    command: run /etc/alloy/config.alloy
+    volumes:
+      - ./observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - logs:/logs:ro
+    depends_on: [api, loki]
+  grafana:
+    image: grafana/grafana:12.3.0
+    ports: ["3001:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on: [prometheus, loki]
+volumes:
+  logs:
