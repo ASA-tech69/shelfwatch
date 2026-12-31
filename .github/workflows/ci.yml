@@ -1,0 +1,38 @@
+name: ShelfWatch pipeline
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build image
+        run: docker build -t shelfwatch .
+      - name: Smoke test
+        run: |
+          docker run -d --name smoke -p 3000:3000 shelfwatch
+          curl --retry 10 --retry-delay 2 --retry-all-errors -f http://localhost:3000/health
+      - name: Push image to GitHub registry
+        if: github.event_name != 'pull_request'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}:latest"
+          docker tag shelfwatch "$IMAGE"
+          docker push "$IMAGE"
